@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChronoTriage structural quality report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "unique_events",
+    "input_occurrences",
+    "duplicate_groups",
+    "timestamp_alias_groups",
+    "simultaneous_instant_groups",
+    "distinct_instants",
+    "largest_observed_gap_seconds_floor",
+    "by_source"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "unique_events": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "input_occurrences": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duplicate_groups": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timestamp_alias_groups": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "simultaneous_instant_groups": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "distinct_instants": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "largest_observed_gap_seconds_floor": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "by_source": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "unique_events",
+          "occurrences",
+          "earliest_utc",
+          "latest_utc"
+        ],
+        "properties": {
+          "unique_events": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "earliest_utc": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{9}Z$"
+          },
+          "latest_utc": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{9}Z$"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

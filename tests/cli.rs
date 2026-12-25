@@ -68,3 +68,39 @@ fn cli_summary_json_only_and_detail_free() {
         .unwrap();
     assert_eq!(rejected.status.code(), Some(2));
 }
+
+#[test]
+fn cli_quality_window_and_conflicting_modes() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixture = root.join("examples/quality.csv");
+    let out = Command::new(env!("CARGO_BIN_EXE_chronotriage"))
+        .args([
+            "--quality",
+            "--from",
+            "2026-12-25T05:30:00.500+05:30",
+            "--until",
+            "2026-12-25T00:00:03.250Z",
+        ])
+        .arg(&fixture)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{:?}", out);
+    let parsed: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(parsed["input_occurrences"], 3);
+    assert_eq!(parsed["unique_events"], 2);
+    assert_eq!(parsed["simultaneous_instant_groups"], 1);
+    for args in [
+        vec!["--quality", "--summary"],
+        vec!["--quality", "--format", "csv"],
+        vec!["--from", "bad"],
+        vec!["--format", "json", "--format", "csv"],
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_chronotriage"))
+            .args(args)
+            .arg(&fixture)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+    }
+}

@@ -1,0 +1,6 @@
+timestamp,source,event,detail
+2026-12-25T00:00:00Z,a,start,synthetic
+2026-12-25T00:00:00.500Z,b,check,synthetic
+2026-12-25T00:00:00.500Z,a,check,synthetic
+2026-12-25T05:30:00.500+05:30,a,check,synthetic
+2026-12-25T00:00:03.250Z,a,done,synthetic

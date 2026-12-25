@@ -1,5 +1,5 @@
 //! Offline incident timeline transformation; no collection, networking or source mutation.
-use chrono::{DateTime, SecondsFormat, Timelike, Utc};
+use chrono::{DateTime, Datelike, SecondsFormat, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -111,11 +111,12 @@ fn parse_timestamp(value: &str) -> Option<DateTime<Utc>> {
     if dt.nanosecond() >= 1_000_000_000 || value.ends_with("-00:00") {
         return None;
     }
-    Some(dt.with_timezone(&Utc))
+    let utc = dt.with_timezone(&Utc);
+    (0..=9999).contains(&utc.year()).then_some(utc)
 }
 fn validate_event(e: &Event, index: usize) -> Result<(), Error> {
     if e.timestamp.len() > 64 || parse_timestamp(&e.timestamp).is_none() {
-        return Err(Error(format!("event {index}: timestamp must be RFC3339 with a known offset; leap seconds unsupported")));
+        return Err(Error(format!("event {index}: timestamp must be RFC3339 with a known offset; leap seconds and UTC years outside 0000–9999 unsupported")));
     }
     for (name, value, required) in [
         ("source", &e.source, true),
@@ -284,6 +285,248 @@ pub fn summarize(timeline: &Timeline) -> Summary {
 pub fn summary_to_json(summary: &Summary) -> Result<Vec<u8>, Error> {
     let mut bytes = serde_json::to_vec_pretty(summary)
         .map_err(|_| Error("could not serialize summary".into()))?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+/// Half-open UTC selection window: inclusive start, exclusive end.
+/// An absent bound is unbounded. Offsets are normalized to UTC.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TimeWindow {
+    start: Option<DateTime<Utc>>,
+    end: Option<DateTime<Utc>>,
+}
+impl TimeWindow {
+    pub fn new(start: Option<&str>, end: Option<&str>) -> Result<Self, Error> {
+        fn bound(value: Option<&str>) -> Result<Option<DateTime<Utc>>, Error> {
+            value
+                .map(|v| {
+                    if v.len() > 64 {
+                        return Err(Error("invalid time-window timestamp".into()));
+                    }
+                    parse_timestamp(v).ok_or_else(|| {
+                        Error(
+                            "time-window bounds require RFC3339 timestamps with known offsets"
+                                .into(),
+                        )
+                    })
+                })
+                .transpose()
+        }
+        let start = bound(start)?;
+        let end = bound(end)?;
+        if matches!((&start, &end), (Some(a), Some(b)) if a >= b) {
+            return Err(Error("time-window start must precede end".into()));
+        }
+        Ok(Self { start, end })
+    }
+
+    fn contains(&self, instant: &DateTime<Utc>) -> bool {
+        self.start.as_ref().map_or(true, |a| instant >= a)
+            && self.end.as_ref().map_or(true, |b| instant < b)
+    }
+}
+
+/// Validate review metadata before operations accepting a public Timeline value.
+/// This verifies consistency only, not provenance or authenticity.
+fn checked_instants(timeline: &Timeline) -> Result<Vec<DateTime<Utc>>, Error> {
+    if timeline.schema_version != 1
+        || timeline.events.len() > MAX_EVENTS
+        || timeline.unique_events != timeline.events.len()
+    {
+        return Err(Error("invalid timeline version or event count".into()));
+    }
+    let mut total = 0usize;
+    let mut data_bytes = 0usize;
+    let mut previous_key = None;
+    let mut timestamps = Vec::with_capacity(timeline.events.len());
+    for item in &timeline.events {
+        let t = parse_timestamp(&item.timestamp_utc)
+            .ok_or_else(|| Error("invalid normalized timeline timestamp".into()))?;
+        if item.timestamp_utc != t.to_rfc3339_opts(SecondsFormat::Nanos, true) {
+            return Err(Error(
+                "timeline timestamp is not in canonical UTC form".into(),
+            ));
+        }
+        let key = (
+            t,
+            item.source.as_str(),
+            item.event.as_str(),
+            item.detail.as_str(),
+        );
+        if previous_key.as_ref().is_some_and(|last| last >= &key) {
+            return Err(Error(
+                "timeline events are not in strictly canonical order".into(),
+            ));
+        }
+        previous_key = Some(key);
+        for (field, required) in [
+            (&item.source, true),
+            (&item.event, true),
+            (&item.detail, false),
+        ] {
+            if field.len() > MAX_FIELD_BYTES
+                || (required && field.trim().is_empty())
+                || field.contains('\0')
+            {
+                return Err(Error("invalid normalized event field".into()));
+            }
+            data_bytes = data_bytes.saturating_add(field.len());
+        }
+        let occurrences = usize::try_from(item.occurrences)
+            .map_err(|_| Error("invalid occurrence count".into()))?;
+        total = total
+            .checked_add(occurrences)
+            .ok_or_else(|| Error("occurrence count overflow".into()))?;
+        if occurrences == 0
+            || total > MAX_EVENTS
+            || item.original_timestamps.is_empty()
+            || item.original_timestamps.len() > occurrences
+        {
+            return Err(Error("invalid timeline occurrence metadata".into()));
+        }
+        if item
+            .original_timestamps
+            .windows(2)
+            .any(|pair| pair[0] >= pair[1])
+        {
+            return Err(Error(
+                "timestamp representations must be sorted and unique".into(),
+            ));
+        }
+        for original in &item.original_timestamps {
+            if original.len() > 64 || parse_timestamp(original) != Some(t) {
+                return Err(Error(
+                    "original timestamp representation disagrees with normalized instant".into(),
+                ));
+            }
+            data_bytes = data_bytes.saturating_add(original.len());
+        }
+        if data_bytes > MAX_TOTAL_INPUT_BYTES {
+            return Err(Error("normalized timeline data exceeds 64 MiB".into()));
+        }
+        timestamps.push(t);
+    }
+    if total != timeline.input_events {
+        return Err(Error("timeline count does not match occurrences".into()));
+    }
+    Ok(timestamps)
+}
+
+/// Select normalized events in a half-open time window, preserving original timestamp
+/// representations, occurrence metadata and order. Counts are recomputed for the subset.
+pub fn filter_timeline(timeline: &Timeline, window: &TimeWindow) -> Result<Timeline, Error> {
+    let timestamps = checked_instants(timeline)?;
+    let events: Vec<_> = timeline
+        .events
+        .iter()
+        .zip(timestamps)
+        .filter(|(_, t)| window.contains(t))
+        .map(|(event, _)| event.clone())
+        .collect();
+    let input_events = events.iter().map(|e| e.occurrences as usize).sum();
+    Ok(Timeline {
+        schema_version: 1,
+        input_events,
+        unique_events: events.len(),
+        events,
+    })
+}
+
+/// Observed timestamp bounds for a source label. These are not coverage guarantees.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SourceObservation {
+    pub unique_events: usize,
+    pub occurrences: u64,
+    pub earliest_utc: String,
+    pub latest_utc: String,
+}
+
+/// Structural timing and duplicate observations from provided input only.
+/// No event details or attacker/anomaly inference.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QualityReport {
+    pub schema_version: u32,
+    pub unique_events: usize,
+    pub input_occurrences: usize,
+    pub duplicate_groups: usize,
+    pub timestamp_alias_groups: usize,
+    pub simultaneous_instant_groups: usize,
+    pub distinct_instants: usize,
+    pub largest_observed_gap_seconds_floor: Option<u64>,
+    pub by_source: BTreeMap<String, SourceObservation>,
+}
+
+/// Review normalized input structure and observed timestamp gaps.
+/// A gap does not imply missing telemetry. A simultaneous group is not suspicious.
+pub fn quality_report(timeline: &Timeline) -> Result<QualityReport, Error> {
+    let instants = checked_instants(timeline)?;
+    let mut report = QualityReport {
+        schema_version: 1,
+        unique_events: timeline.unique_events,
+        input_occurrences: timeline.input_events,
+        duplicate_groups: 0,
+        timestamp_alias_groups: 0,
+        simultaneous_instant_groups: 0,
+        distinct_instants: 0,
+        largest_observed_gap_seconds_floor: None,
+        by_source: BTreeMap::new(),
+    };
+    let mut previous: Option<DateTime<Utc>> = None;
+    let mut group_size = 0usize;
+    for (e, instant) in timeline.events.iter().zip(instants) {
+        if e.occurrences > 1 {
+            report.duplicate_groups += 1;
+        }
+        if e.original_timestamps.len() > 1 {
+            report.timestamp_alias_groups += 1;
+        }
+        if let Some(prev) = previous {
+            if prev == instant {
+                group_size += 1;
+            } else {
+                if group_size > 1 {
+                    report.simultaneous_instant_groups += 1;
+                }
+                let seconds = instant.signed_duration_since(prev).num_seconds() as u64;
+                report.largest_observed_gap_seconds_floor = Some(
+                    report
+                        .largest_observed_gap_seconds_floor
+                        .unwrap_or(0)
+                        .max(seconds),
+                );
+                report.distinct_instants += 1;
+                group_size = 1;
+            }
+        } else {
+            report.distinct_instants = 1;
+            group_size = 1;
+        }
+        previous = Some(instant);
+        let source =
+            report
+                .by_source
+                .entry(e.source.clone())
+                .or_insert_with(|| SourceObservation {
+                    unique_events: 0,
+                    occurrences: 0,
+                    earliest_utc: e.timestamp_utc.clone(),
+                    latest_utc: e.timestamp_utc.clone(),
+                });
+        source.unique_events += 1;
+        source.occurrences += u64::from(e.occurrences);
+        source.latest_utc = e.timestamp_utc.clone();
+    }
+    if group_size > 1 {
+        report.simultaneous_instant_groups += 1;
+    }
+    Ok(report)
+}
+
+/// Serialize structural timing observations to deterministic JSON.
+pub fn quality_to_json(report: &QualityReport) -> Result<Vec<u8>, Error> {
+    let mut bytes = serde_json::to_vec_pretty(report)
+        .map_err(|_| Error("could not serialize quality report".into()))?;
     bytes.push(b'\n');
     Ok(bytes)
 }

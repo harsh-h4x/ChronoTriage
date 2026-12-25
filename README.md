@@ -13,6 +13,8 @@
 - Normalize RFC 3339 timestamps (including explicit time-zone offsets) to UTC nanoseconds.
 - Merge multiple event exports; sort by UTC instant and then source/event/detail.
 - Merge exact semantic duplicates, retaining original timestamp representations and occurrence counts. Counts do not imply independent corroboration.
+- Select a half-open timestamp window with inclusive start and exclusive end.
+- Inspect structural quality observations including duplicate groups, timestamp aliases, simultaneous distinct events, gaps, and source bounds.
 - Generate compact JSON summary counts by source and event kind, UTC bounds, and duplicate occurrences without event detail.
 - Output canonical JSON or a spreadsheet-neutralized CSV view. Never overwrites output files.
 - Operate offline, without collection agents, credential access, shell commands, network scans, or external services. Inputs are read-only.
@@ -22,7 +24,7 @@
 Requires stable Rust (tested on Rust 1.101.0); minimum supported Rust version is not yet established. From this repository:
 
 ```sh
-cargo install --git https://github.com/harsh-h4x/ChronoTriage --tag v0.2.0 --locked
+cargo install --git https://github.com/harsh-h4x/ChronoTriage --tag v0.3.0 --locked
 ```
 
 Or build from the checked-out source with `cargo build --release --locked`. Check the actual GitHub release assets for availability; no crates.io publication is implied.
@@ -46,6 +48,17 @@ Summary mode reports input occurrences, unique events, duplicate occurrences, ea
 
 The public library also provides `summarize(&timeline)` and `summary_to_json(&summary)`. Counts of duplicates reflect aggregation, not independent evidence.
 
+## Time-window and quality review
+
+```sh
+cargo run --locked -- --quality --from 2026-12-25T00:00:00.500Z \
+  --until 2026-12-25T00:00:03.250Z examples/quality.csv
+```
+
+![Rendered terminal output of the actual synthetic quality run](assets/quality-demo.png)
+
+The selected window preserves three input occurrences as two unique events. Structural quality values describe supplied records only; they do not establish missing logs, independent corroboration, or anomalous behavior. Mode is JSON-only. See [quality review guide](docs/REVIEW_GUIDE.md) and [JSON schemas](schemas/).
+
 ## Input contract
 
 CSV requires exactly these four headers, each once, in any order:
@@ -63,7 +76,7 @@ JSON is an array of objects with exactly the same four string fields:
 ]
 ```
 
-Specify known offsets or UTC; naive time zones, unknown offset `-00:00` and leap seconds are rejected. Source and event must be nonblank; detail may be empty. No NUL characters. Source, event and detail are limited to 4 KiB per field. Input limits: 64 files, 16 MiB each, 64 MiB aggregate, 100,000 rows. CLI takes regular local files (symlinks rejected). Malformed data returns code 2; successful writes return 0. No partial success on malformed input. An I/O failure during output may leave a partial file; use a new output path on retry.
+Specify known offsets or UTC; naive time zones, unknown offset `-00:00` and leap seconds are rejected. UTC year overflow outside 0000–9999 is rejected. Source and event must be nonblank; detail may be empty. No NUL characters. Source, event and detail are limited to 4 KiB per field. Input limits: 64 files, 16 MiB each, 64 MiB aggregate, 100,000 rows. CLI takes regular local files (symlinks rejected). Malformed data returns code 2; successful writes return 0. No partial success on malformed input. An I/O failure during output may leave a partial file; use a new output path on retry.
 
 The canonical JSON schema contains version, input/unique counts and records with UTC timestamp, source/event/detail, original timestamp strings and occurrences. CSV adds a leading apostrophe to potentially spreadsheet-active text cells. JSON preserves original field text and timestamp representations, but duplicate aggregation and sorting mean it is not a byte-exact copy of the input. Preserve input exports separately.
 
@@ -73,7 +86,7 @@ In your Cargo.toml:
 
 ```toml
 [dependencies]
-chronotriage = { git = "https://github.com/harsh-h4x/ChronoTriage", tag = "v0.2.0" }
+chronotriage = { git = "https://github.com/harsh-h4x/ChronoTriage", tag = "v0.3.0" }
 ```
 
 ```rust
@@ -101,10 +114,14 @@ cargo build --release --locked
 cargo package --locked --allow-dirty
 ```
 
+The [reproducible synthetic benchmark](examples/bench_synthetic.rs) checks 11,000 input occurrences and 10,000 unique events; run `cargo run --release --locked --example bench_synthetic` and interpret local timings only.
+
+Optional output schema validation: `python scripts/validate_schemas.py target/release/chronotriage` (requires Python jsonschema).
+
 The automated suite covers offset deduplication, deterministic ordering, strict schema/bounds, invalid timestamps, CSV formula neutralization, CLI output creation and no-overwrite behavior.
 
-See [Cargo registry publishing status](docs/PUBLISHING.md).
+See [local validation results](docs/VALIDATION.md) and [Cargo registry publishing status](docs/PUBLISHING.md).
 
 Contributions welcome: tests using synthetic inputs, docs, platform compatibility, accessibility, report interoperability.
 
-MIT license. Version 0.2.0 preview; independently unvalidated, no production or evidentiary guarantees.
+MIT license. Version 0.3.0 preview; independently unvalidated, no production or evidentiary guarantees.

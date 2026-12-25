@@ -6,4 +6,4 @@ Please use GitHub's private vulnerability reporting when enabled in this reposit
 
 Provide version, platform, impact, and a minimal synthetic reproduction. Never share production exports, credentials, personal identifiers, private investigation data, or exploit payloads publicly. No bounty or guaranteed response time is advertised.
 
-Input files may contain sensitive information. The summary excludes event detail text but still contains source/event labels and timing metadata; review it before sharing. Keep original data in your authorized evidence handling process.
+Input files may contain sensitive information. The summary and quality report exclude event detail text but still contains source/event labels and timing metadata; review it before sharing. A timestamp gap does not establish missing telemetry. Keep original data in your authorized evidence handling process.

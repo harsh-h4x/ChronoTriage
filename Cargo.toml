@@ -1,12 +1,12 @@
 [package]
 name = "chronotriage"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Offline normalization and reporting of authorized incident timeline exports"
 license = "MIT"
 repository = "https://github.com/harsh-h4x/ChronoTriage"
 readme = "README.md"
-include = ["Cargo.toml", "Cargo.lock", "src/**", "tests/**", "examples/**", "README.md", "LICENSE", "assets/**", "CHANGELOG.md", "docs/**", "SECURITY.md", "CONTRIBUTING.md"]
+include = ["Cargo.toml", "Cargo.lock", "src/**", "tests/**", "examples/**", "README.md", "LICENSE", "assets/**", "CHANGELOG.md", "docs/**", "SECURITY.md", "CONTRIBUTING.md", "schemas/**", "scripts/**"]
 keywords = ["timeline", "incident-response", "dfir", "csv", "json"]
 categories = ["command-line-utilities", "parsing"]
 

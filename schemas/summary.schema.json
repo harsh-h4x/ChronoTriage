@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChronoTriage summary export",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "unique_events",
+    "input_occurrences",
+    "duplicate_occurrences",
+    "earliest_utc",
+    "latest_utc",
+    "by_source",
+    "by_event"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "unique_events": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "input_occurrences": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duplicate_occurrences": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "earliest_utc": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{9}Z$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "latest_utc": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{9}Z$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "by_source": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "unique_events",
+          "occurrences"
+        ],
+        "properties": {
+          "unique_events": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "by_event": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "unique_events",
+          "occurrences"
+        ],
+        "properties": {
+          "unique_events": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
