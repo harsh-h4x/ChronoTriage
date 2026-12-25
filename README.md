@@ -1,0 +1,91 @@
+# ChronoTriage
+
+**Make timelines from incident exports, without touching production systems.** A Rust library and CLI for converting explicitly supplied CSV/JSON events into a deterministic review timeline. Intended for authorized incident responders, IT operations, auditors, and classroom labs.
+
+## What it does
+
+- Normalize RFC 3339 timestamps (including explicit time-zone offsets) to UTC nanoseconds.
+- Merge multiple event exports; sort by UTC instant and then source/event/detail.
+- Merge exact semantic duplicates, retaining original timestamp representations and occurrence counts. Counts do not imply independent corroboration.
+- Output canonical JSON or a spreadsheet-neutralized CSV view. Never overwrites output files.
+- Operate offline, without collection agents, credential access, shell commands, network scans, or external services. Inputs are read-only.
+
+## Install
+
+Requires stable Rust (tested on Rust 1.101.0); minimum supported Rust version is not yet established. From this repository:
+
+```sh
+cargo install --git https://github.com/harsh-h4x/ChronoTriage --tag v0.1.0 --locked
+```
+
+Or build from the checked-out source with `cargo build --release --locked`. Check the actual GitHub release assets for availability; no crates.io publication is implied.
+
+## Try the synthetic example
+
+```sh
+cargo run --locked -- examples/operations.csv examples/monitor.json
+cargo run --locked -- --format csv --output report.csv examples/operations.csv examples/monitor.json
+```
+
+The sample has four rows, three unique events, one duplicate present in both inputs (different timestamp representations). UTC sorting puts the maintenance-start first.
+
+## Input contract
+
+CSV requires exactly these four headers, each once, in any order:
+
+```csv
+timestamp,source,event,detail
+2026-12-25T08:01:00+05:30,service-a,maintenance-start,Synthetic change window
+```
+
+JSON is an array of objects with exactly the same four string fields:
+
+```json
+[
+  {"timestamp":"2026-12-25T02:31:00Z","source":"service-a","event":"maintenance-start","detail":"Synthetic change window"}
+]
+```
+
+Specify known offsets or UTC; naive time zones, unknown offset `-00:00` and leap seconds are rejected. Source and event must be nonblank; detail may be empty. No NUL characters. Source, event and detail are limited to 4 KiB per field. Input limits: 64 files, 16 MiB each, 64 MiB aggregate, 100,000 rows. CLI takes regular local files (symlinks rejected). Malformed data returns code 2; successful writes return 0. No partial success on malformed input. An I/O failure during output may leave a partial file; use a new output path on retry.
+
+The canonical JSON schema contains version, input/unique counts and records with UTC timestamp, source/event/detail, original timestamp strings and occurrences. CSV adds a leading apostrophe to potentially spreadsheet-active text cells. Do not treat CSV as lossless canonical evidence; use JSON for preserved original field text.
+
+## Library API for other Rust projects
+
+In your Cargo.toml:
+
+```toml
+[dependencies]
+chronotriage = { git = "https://github.com/harsh-h4x/ChronoTriage", tag = "v0.1.0" }
+```
+
+```rust
+use chronotriage::{parse_events, merge_events, to_json, Format};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let sample = br#"[{"timestamp":"2026-12-25T02:31:00Z","source":"demo","event":"status","detail":"synthetic"}]"#;
+    let timeline = merge_events(parse_events(sample, Format::Json)?)?;
+    println!("{}", String::from_utf8(to_json(&timeline)?)?);
+    Ok(())
+}
+```
+
+The library is free from network/file-system operations. Applications can call `to_csv` or `to_json`, construct `Event`, and consume typed `Timeline` records. Callers are responsible for their input permissions and appropriate storage.
+
+## Boundaries
+
+This is an organizer, not an incident detector, clock-skew estimator, data acquisition tool, evidence authentication mechanism, attribution engine, or legal chain-of-custody solution. UTC conversion does not correct misconfigured clocks. Equal rows can come from independent actions; merging is a presentation decision, so preserve originals. Hash and retain original source files separately using your evidence handling process. Outputs may contain sensitive source values; handle them like the inputs.
+
+## Verification and development
+
+```sh
+cargo test --locked
+cargo build --release --locked
+cargo package --locked --allow-dirty
+```
+
+The automated suite covers offset deduplication, deterministic ordering, strict schema/bounds, invalid timestamps, CSV formula neutralization, CLI output creation and no-overwrite behavior.
+
+Contributions welcome: tests using synthetic inputs, docs, platform compatibility, accessibility, report interoperability.
+
+MIT license. Version 0.1.0 preview; independently unvalidated, no production or evidentiary guarantees.
