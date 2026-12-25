@@ -48,7 +48,7 @@ JSON is an array of objects with exactly the same four string fields:
 
 Specify known offsets or UTC; naive time zones, unknown offset `-00:00` and leap seconds are rejected. Source and event must be nonblank; detail may be empty. No NUL characters. Source, event and detail are limited to 4 KiB per field. Input limits: 64 files, 16 MiB each, 64 MiB aggregate, 100,000 rows. CLI takes regular local files (symlinks rejected). Malformed data returns code 2; successful writes return 0. No partial success on malformed input. An I/O failure during output may leave a partial file; use a new output path on retry.
 
-The canonical JSON schema contains version, input/unique counts and records with UTC timestamp, source/event/detail, original timestamp strings and occurrences. CSV adds a leading apostrophe to potentially spreadsheet-active text cells. Do not treat CSV as lossless canonical evidence; use JSON for preserved original field text.
+The canonical JSON schema contains version, input/unique counts and records with UTC timestamp, source/event/detail, original timestamp strings and occurrences. CSV adds a leading apostrophe to potentially spreadsheet-active text cells. JSON preserves original field text and timestamp representations, but duplicate aggregation and sorting mean it is not a byte-exact copy of the input. Preserve input exports separately.
 
 ## Library API for other Rust projects
 

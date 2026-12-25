@@ -188,7 +188,7 @@ pub fn to_json(timeline: &Timeline) -> Result<Vec<u8>, Error> {
 }
 
 // Spreadsheet protection: neutralize potentially interpreted leading formula markers.
-// JSON is the lossless canonical format, CSV is a presentation export.
+// JSON retains the normalized data and timestamp forms; CSV is a presentation export.
 fn safe_cell(value: &str) -> String {
     if value.trim_start().starts_with(['=', '+', '-', '@']) || value.starts_with(['\t', '\n', '\r'])
     {

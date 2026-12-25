@@ -10,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "ChronoTriage: offline incident timeline organizer\n\nUsage: chronotriage [--format json|csv] [--output PATH] FILE.csv|FILE.json ...\n       chronotriage --help | --version\n\nInputs must be regular local files and contain the documented event schema.\nJSON output is lossless; CSV is spreadsheet-neutralized. Output defaults to stdout.\nExisting output files are never overwritten. Use -- before paths starting with '-'.\n";
+const HELP: &str = "ChronoTriage: offline incident timeline organizer\n\nUsage: chronotriage [--format json|csv] [--output PATH] FILE.csv|FILE.json ...\n       chronotriage --help | --version\n\nInputs must be regular local files and contain the documented event schema.\nJSON preserves field text and timestamp representations; CSV neutralizes spreadsheet-active text. Output defaults to stdout.\nExisting output files are never overwritten. Use -- before paths starting with '-'.\n";
 
 fn read_input(path: &Path) -> Result<Vec<u8>, String> {
     let m = std::fs::symlink_metadata(path).map_err(|_| "cannot stat input".to_owned())?;
