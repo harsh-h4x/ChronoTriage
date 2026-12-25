@@ -1,0 +1,23 @@
+[package]
+name = "chronotriage"
+version = "0.1.0"
+edition = "2021"
+description = "Offline normalization and reporting of authorized incident timeline exports"
+license = "MIT"
+repository = "https://github.com/harsh-h4x/ChronoTriage"
+readme = "README.md"
+include = ["Cargo.toml", "Cargo.lock", "src/**", "tests/**", "examples/**", "README.md", "LICENSE"]
+keywords = ["timeline", "incident-response", "dfir", "csv", "json"]
+categories = ["command-line-utilities", "parsing"]
+
+[dependencies]
+chrono = { version = "0.4.42", default-features = false, features = ["std"] }
+csv = "1.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+strip = true
+
+[package.metadata.docs.rs]
+all-features = true

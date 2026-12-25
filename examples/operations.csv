@@ -1,0 +1,3 @@
+timestamp,source,event,detail
+2026-12-25T08:01:00+05:30,service-a,maintenance-start,Synthetic change window
+2026-12-25T08:05:05+05:30,service-a,health-check,Synthetic check completed

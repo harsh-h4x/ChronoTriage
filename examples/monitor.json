@@ -1,0 +1,4 @@
+[
+  {"timestamp":"2026-12-25T02:31:00Z","source":"service-a","event":"maintenance-start","detail":"Synthetic change window"},
+  {"timestamp":"2026-12-25T02:36:10Z","source":"monitor","event":"status","detail":"Synthetic service healthy"}
+]
