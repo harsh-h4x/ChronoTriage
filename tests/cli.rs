@@ -47,3 +47,24 @@ fn cli_invalid_args() {
     assert_eq!(o.status.code(), Some(2));
     assert!(o.stdout.is_empty());
 }
+
+#[test]
+fn cli_summary_json_only_and_detail_free() {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/operations.csv");
+    let out = Command::new(env!("CARGO_BIN_EXE_chronotriage"))
+        .arg("--summary")
+        .arg(&fixture)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["unique_events"], 2);
+    assert_eq!(value["by_source"]["service-a"]["occurrences"], 2);
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("Synthetic change window"));
+    let rejected = Command::new(env!("CARGO_BIN_EXE_chronotriage"))
+        .args(["--summary", "--format", "csv"])
+        .arg(&fixture)
+        .output()
+        .unwrap();
+    assert_eq!(rejected.status.code(), Some(2));
+}

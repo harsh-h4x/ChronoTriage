@@ -1,6 +1,6 @@
 use chronotriage::{
-    merge_events, parse_events, to_csv, to_json, Format, MAX_EVENTS, MAX_INPUT_BYTES,
-    MAX_TOTAL_INPUT_BYTES,
+    merge_events, parse_events, summarize, summary_to_json, to_csv, to_json, Format, MAX_EVENTS,
+    MAX_INPUT_BYTES, MAX_TOTAL_INPUT_BYTES,
 };
 use std::{
     env,
@@ -10,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 
-const HELP: &str = "ChronoTriage: offline incident timeline organizer\n\nUsage: chronotriage [--format json|csv] [--output PATH] FILE.csv|FILE.json ...\n       chronotriage --help | --version\n\nInputs must be regular local files and contain the documented event schema.\nJSON preserves field text and timestamp representations; CSV neutralizes spreadsheet-active text. Output defaults to stdout.\nExisting output files are never overwritten. Use -- before paths starting with '-'.\n";
+const HELP: &str = "ChronoTriage: offline incident timeline organizer\n\nUsage: chronotriage [--format json|csv] [--summary] [--output PATH] FILE.csv|FILE.json ...\n       chronotriage --help | --version\n\nInputs must be regular local files and contain the documented event schema.\nJSON preserves field text and timestamp representations; CSV neutralizes spreadsheet-active text. Output defaults to stdout.\nSummary mode emits JSON counts/time bounds without event details. Source/event labels remain.\nExisting output files are never overwritten. Use -- before paths starting with '-'.\n";
 
 fn read_input(path: &Path) -> Result<Vec<u8>, String> {
     let m = std::fs::symlink_metadata(path).map_err(|_| "cannot stat input".to_owned())?;
@@ -39,6 +39,7 @@ fn run() -> Result<(), String> {
     let mut args = env::args_os().skip(1);
     let mut output = None;
     let mut format = Format::Json;
+    let mut summary = false;
     let mut paths = Vec::new();
     let mut positional = false;
     while let Some(arg) = args.next() {
@@ -59,6 +60,7 @@ fn run() -> Result<(), String> {
                     _ => return Err("--format expects json or csv".into()),
                 }
             }
+            (false, Some("--summary")) => summary = true,
             (false, Some("--output")) => {
                 if output.is_some() {
                     return Err("--output specified twice".into());
@@ -73,6 +75,9 @@ fn run() -> Result<(), String> {
         if paths.len() > 64 {
             return Err("max 64 input files".into());
         }
+    }
+    if summary && format == Format::Csv {
+        return Err("--summary is available only in JSON format".into());
     }
     if paths.is_empty() {
         return Err("at least one input path is required (use --help)".into());
@@ -103,9 +108,13 @@ fn run() -> Result<(), String> {
         events.append(&mut parsed);
     }
     let timeline = merge_events(events).map_err(|e| e.to_string())?;
-    let result = match format {
-        Format::Json => to_json(&timeline),
-        Format::Csv => to_csv(&timeline),
+    let result = if summary {
+        summary_to_json(&summarize(&timeline))
+    } else {
+        match format {
+            Format::Json => to_json(&timeline),
+            Format::Csv => to_csv(&timeline),
+        }
     }
     .map_err(|e| e.to_string())?;
     if let Some(path) = output {

@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible issue using synthetic inputs
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: ChronoTriage version and OS
+      placeholder: "0.2.0 / Linux, Windows, or macOS"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Use a minimal synthetic sample only. Never include incident records, credentials, private identifiers, or personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected versus observed behavior
+    validations:
+      required: true

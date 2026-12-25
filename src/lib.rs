@@ -230,3 +230,60 @@ pub fn to_csv(timeline: &Timeline) -> Result<Vec<u8>, Error> {
         .into_inner()
         .map_err(|_| Error("could not finalize CSV".into()))
 }
+
+/// Number of distinct normalized events and original occurrences in one group.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GroupCount {
+    pub unique_events: usize,
+    pub occurrences: u64,
+}
+
+/// Aggregate review metadata. Detail strings are deliberately omitted.
+/// Source and event labels can still be sensitive.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Summary {
+    pub schema_version: u32,
+    pub unique_events: usize,
+    pub input_occurrences: u64,
+    pub duplicate_occurrences: u64,
+    pub earliest_utc: Option<String>,
+    pub latest_utc: Option<String>,
+    pub by_source: BTreeMap<String, GroupCount>,
+    pub by_event: BTreeMap<String, GroupCount>,
+}
+
+/// Summarize a normalized timeline produced by `merge_events`.
+/// Ordered maps make output independent of input file order.
+pub fn summarize(timeline: &Timeline) -> Summary {
+    let mut summary = Summary {
+        schema_version: 1,
+        unique_events: timeline.events.len(),
+        input_occurrences: 0,
+        duplicate_occurrences: 0,
+        earliest_utc: timeline.events.first().map(|e| e.timestamp_utc.clone()),
+        latest_utc: timeline.events.last().map(|e| e.timestamp_utc.clone()),
+        by_source: BTreeMap::new(),
+        by_event: BTreeMap::new(),
+    };
+    for e in &timeline.events {
+        let occurrences = u64::from(e.occurrences);
+        summary.input_occurrences += occurrences;
+        summary.duplicate_occurrences += occurrences.saturating_sub(1);
+        for group in [
+            summary.by_source.entry(e.source.clone()).or_default(),
+            summary.by_event.entry(e.event.clone()).or_default(),
+        ] {
+            group.unique_events += 1;
+            group.occurrences += occurrences;
+        }
+    }
+    summary
+}
+
+/// Serialize a summary as deterministic human-readable JSON.
+pub fn summary_to_json(summary: &Summary) -> Result<Vec<u8>, Error> {
+    let mut bytes = serde_json::to_vec_pretty(summary)
+        .map_err(|_| Error("could not serialize summary".into()))?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}

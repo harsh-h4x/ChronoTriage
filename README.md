@@ -1,4 +1,10 @@
+<p align="center"><img src="assets/banner.svg" alt="ChronoTriage: Normalize, Merge, Review" width="860"></p>
+
 # ChronoTriage
+
+[![CI](https://github.com/harsh-h4x/ChronoTriage/actions/workflows/ci.yml/badge.svg)](https://github.com/harsh-h4x/ChronoTriage/actions/workflows/ci.yml) [![GitHub release](https://img.shields.io/github/v/release/harsh-h4x/ChronoTriage?include_prereleases)](https://github.com/harsh-h4x/ChronoTriage/releases) [![License: MIT](https://img.shields.io/badge/License-MIT-70e4ca.svg)](LICENSE)
+
+[Releases](https://github.com/harsh-h4x/ChronoTriage/releases) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 **Make timelines from incident exports, without touching production systems.** A Rust library and CLI for converting explicitly supplied CSV/JSON events into a deterministic review timeline. Intended for authorized incident responders, IT operations, auditors, and classroom labs.
 
@@ -7,6 +13,7 @@
 - Normalize RFC 3339 timestamps (including explicit time-zone offsets) to UTC nanoseconds.
 - Merge multiple event exports; sort by UTC instant and then source/event/detail.
 - Merge exact semantic duplicates, retaining original timestamp representations and occurrence counts. Counts do not imply independent corroboration.
+- Generate compact JSON summary counts by source and event kind, UTC bounds, and duplicate occurrences without event detail.
 - Output canonical JSON or a spreadsheet-neutralized CSV view. Never overwrites output files.
 - Operate offline, without collection agents, credential access, shell commands, network scans, or external services. Inputs are read-only.
 
@@ -15,7 +22,7 @@
 Requires stable Rust (tested on Rust 1.101.0); minimum supported Rust version is not yet established. From this repository:
 
 ```sh
-cargo install --git https://github.com/harsh-h4x/ChronoTriage --tag v0.1.0 --locked
+cargo install --git https://github.com/harsh-h4x/ChronoTriage --tag v0.2.0 --locked
 ```
 
 Or build from the checked-out source with `cargo build --release --locked`. Check the actual GitHub release assets for availability; no crates.io publication is implied.
@@ -28,6 +35,16 @@ cargo run --locked -- --format csv --output report.csv examples/operations.csv e
 ```
 
 The sample has four rows, three unique events, one duplicate present in both inputs (different timestamp representations). UTC sorting puts the maintenance-start first.
+
+## Summary for safer operational review
+
+```sh
+cargo run --locked -- --summary examples/operations.csv examples/monitor.json
+```
+
+Summary mode reports input occurrences, unique events, duplicate occurrences, earliest/latest normalized UTC timestamp and ordered counts by source/event kind. It deliberately omits event detail text; source names, event labels and times may remain sensitive, so review before sharing. JSON-only; `--format csv --summary` is rejected.
+
+The public library also provides `summarize(&timeline)` and `summary_to_json(&summary)`. Counts of duplicates reflect aggregation, not independent evidence.
 
 ## Input contract
 
@@ -56,7 +73,7 @@ In your Cargo.toml:
 
 ```toml
 [dependencies]
-chronotriage = { git = "https://github.com/harsh-h4x/ChronoTriage", tag = "v0.1.0" }
+chronotriage = { git = "https://github.com/harsh-h4x/ChronoTriage", tag = "v0.2.0" }
 ```
 
 ```rust
@@ -86,6 +103,8 @@ cargo package --locked --allow-dirty
 
 The automated suite covers offset deduplication, deterministic ordering, strict schema/bounds, invalid timestamps, CSV formula neutralization, CLI output creation and no-overwrite behavior.
 
+See [Cargo registry publishing status](docs/PUBLISHING.md).
+
 Contributions welcome: tests using synthetic inputs, docs, platform compatibility, accessibility, report interoperability.
 
-MIT license. Version 0.1.0 preview; independently unvalidated, no production or evidentiary guarantees.
+MIT license. Version 0.2.0 preview; independently unvalidated, no production or evidentiary guarantees.

@@ -82,3 +82,48 @@ fn empty_inputs_valid() {
     assert_eq!(t.unique_events, 0);
     assert_eq!(t.input_events, 0);
 }
+
+#[test]
+fn summary_counts_occurrences_and_omits_details() {
+    let a = event(
+        "2026-12-25T12:00:00Z",
+        "app",
+        "start",
+        "PRIVATE_SYNTHETIC_DETAIL",
+    );
+    let b = event(
+        "2026-12-25T17:30:00+05:30",
+        "app",
+        "start",
+        "PRIVATE_SYNTHETIC_DETAIL",
+    );
+    let c = event("2026-12-25T12:01:00Z", "monitor", "healthy", "synthetic");
+    let reverse = vec![c.clone(), b.clone(), a.clone()];
+    let s = chronotriage::summarize(&merge_events(vec![a, b, c]).unwrap());
+    assert_eq!(s.unique_events, 2);
+    assert_eq!(s.input_occurrences, 3);
+    assert_eq!(s.duplicate_occurrences, 1);
+    assert_eq!(s.by_source["app"].occurrences, 2);
+    assert_eq!(s.by_event["start"].unique_events, 1);
+    assert_eq!(
+        s.earliest_utc.as_deref(),
+        Some("2026-12-25T12:00:00.000000000Z")
+    );
+    assert_eq!(
+        s.latest_utc.as_deref(),
+        Some("2026-12-25T12:01:00.000000000Z")
+    );
+    let bytes = chronotriage::summary_to_json(&s).unwrap();
+    assert!(!String::from_utf8_lossy(&bytes).contains("PRIVATE_SYNTHETIC_DETAIL"));
+    assert_eq!(s, chronotriage::summarize(&merge_events(reverse).unwrap()));
+}
+
+#[test]
+fn empty_summary_has_no_time_bounds() {
+    let s = chronotriage::summarize(&merge_events(Vec::new()).unwrap());
+    assert_eq!(s.unique_events, 0);
+    assert_eq!(s.input_occurrences, 0);
+    assert!(s.earliest_utc.is_none());
+    assert!(s.latest_utc.is_none());
+    assert!(s.by_source.is_empty());
+}
