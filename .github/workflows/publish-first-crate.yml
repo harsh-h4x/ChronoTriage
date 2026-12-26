@@ -1,0 +1,32 @@
+name: First crates.io publication (maintainer only)
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Confirm approved ChronoTriage v0.3.0 first publication
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-latest
+    environment: crates-io-first
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6eee2334b07f1ab1909f83830b50ab486cf28be4
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check the immutable reviewed release
+        run: |
+          test "$(git rev-parse HEAD)" = 6eee2334b07f1ab1909f83830b50ab486cf28be4
+          cargo metadata --no-deps --format-version 1 | python -c 'import sys,json; p=json.load(sys.stdin)["packages"][0]; assert p["name"]=="chronotriage" and p["version"]=="0.3.0"'
+          cargo test --locked --all-targets
+          cargo publish --locked --dry-run
+      - name: Publish reviewed crate
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRONOTRIAGE_FIRST_PUBLISH_TOKEN }}
+        run: cargo publish --locked
