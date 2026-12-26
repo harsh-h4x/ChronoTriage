@@ -1,0 +1,38 @@
+$ ../bin/chronotriage --version
+chronotriage 0.3.0
+[exit 0]
+
+$ ../bin/chronotriage --summary examples/operations.csv examples/monitor.json
+{
+  "schema_version": 1,
+  "unique_events": 3,
+  "input_occurrences": 4,
+  "duplicate_occurrences": 1,
+  "earliest_utc": "2026-12-25T02:31:00.000000000Z",
+  "latest_utc": "2026-12-25T02:36:10.000000000Z",
+  "by_source": {
+    "monitor": {
+      "unique_events": 1,
+      "occurrences": 1
+    },
+    "service-a": {
+      "unique_events": 2,
+      "occurrences": 3
+    }
+  },
+  "by_event": {
+    "health-check": {
+      "unique_events": 1,
+      "occurrences": 1
+    },
+    "maintenance-start": {
+      "unique_events": 1,
+      "occurrences": 2
+    },
+    "status": {
+      "unique_events": 1,
+      "occurrences": 1
+    }
+  }
+}
+[exit 0]

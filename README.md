@@ -59,6 +59,12 @@ cargo run --locked -- --quality --from 2026-12-25T00:00:00.500Z \
 
 The selected window preserves three input occurrences as two unique events. Structural quality values describe supplied records only; they do not establish missing logs, independent corroboration, or anomalous behavior. Mode is JSON-only. See [quality review guide](docs/REVIEW_GUIDE.md) and [JSON schemas](schemas/).
 
+## Captured synthetic workflow
+
+![ChronoTriage captured command output rendered as a silent terminal replay](assets/synthetic-workflow.gif)
+
+[Static screenshot, exact commands, captured transcript and limitations](docs/synthetic-workflow.md). The animation replays captured CLI output from a local Linux x86_64 run using bundled fictional inputs; it is not a native GUI recording.
+
 ## Input contract
 
 CSV requires exactly these four headers, each once, in any order:
