@@ -6,6 +6,8 @@ This note records declared dependencies from the repository manifests, not a vul
 - Runtime: Rust 2021 edition; direct crates: chrono (0.4.42-compatible, std feature), csv (1.4), serde (1.0, derive), and serde_json (1.0). Cargo.lock records the exact resolved versions and registry checksums.
 - Build/test environment: CI uses Rust stable, rustfmt, Cargo locked builds/tests and, on Linux, Python 3.12 with jsonschema 4.26.0 for schema validation.
 
+[ChronoTriage v0.3.0 source-lockfile CycloneDX SBOM](docs/SOURCE_SBOM.md) documents the exact crate dependency graph, registry checksum fields and reproducible local generation. It does not cover built artifacts or vulnerability status.
+
 ## Capture local dependency evidence
 
 Record `rustc --version` and `cargo --version`. In an environment with the locked dependencies already cached, `cargo metadata --locked --offline --format-version 1 > cargo-metadata.json` produces local resolved metadata without fetching. Preserve Cargo.lock with the release tag.
