@@ -120,7 +120,7 @@ Optional output schema validation: `python scripts/validate_schemas.py target/re
 
 The automated suite covers offset deduplication, deterministic ordering, strict schema/bounds, invalid timestamps, CSV formula neutralization, CLI output creation and no-overwrite behavior.
 
-See [local validation results](docs/VALIDATION.md) and [Cargo registry publishing status](docs/PUBLISHING.md).
+See [common timestamp mistakes](docs/TIMESTAMP_MISTAKES.md), [local validation results](docs/VALIDATION.md) and [Cargo registry publishing status](docs/PUBLISHING.md).
 
 Contributions welcome: tests using synthetic inputs, docs, platform compatibility, accessibility, report interoperability.
 
