@@ -6,7 +6,7 @@
 
 [Releases](https://github.com/harsh-h4x/ChronoTriage/releases) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-**Make timelines from incident exports, without touching production systems.** A Rust library and CLI for converting explicitly supplied CSV/JSON events into a deterministic review timeline. Intended for authorized incident responders, IT operations, auditors, and classroom labs.
+A Rust library and command-line tool for normalizing, merging and reviewing authorized CSV/JSON incident exports in a deterministic offline timeline.
 
 ## What it does
 
