@@ -21,6 +21,19 @@ jobs:
       - run: cargo run --locked --example window_quality
       - run: cargo build --release --locked
       - run: cargo package --locked
+      - name: Run installed binary outside checkout
+        shell: bash
+        run: |
+          ROOT="$PWD"
+          cargo install --locked --path . --root "$RUNNER_TEMP/chronotriage-install"
+          mkdir -p "$RUNNER_TEMP/chronotriage-consumer"
+          cd "$RUNNER_TEMP/chronotriage-consumer"
+          "$RUNNER_TEMP/chronotriage-install/bin/chronotriage" --version
+          "$RUNNER_TEMP/chronotriage-install/bin/chronotriage" --summary "$ROOT/examples/operations.csv" "$ROOT/examples/monitor.json" > report.json
+          cat report.json
+          grep -F '"unique_events": 3' report.json
+          grep -F '"input_occurrences": 4' report.json
+          grep -F '"duplicate_occurrences": 1' report.json
       - uses: actions/setup-python@v5
         if: matrix.os == 'ubuntu-latest'
         with:
