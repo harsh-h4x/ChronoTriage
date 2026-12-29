@@ -34,7 +34,7 @@ jobs:
           grep -F '"unique_events": 3' report.json
           grep -F '"input_occurrences": 4' report.json
           grep -F '"duplicate_occurrences": 1' report.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: matrix.os == 'ubuntu-latest'
         with:
           python-version: "3.12"
